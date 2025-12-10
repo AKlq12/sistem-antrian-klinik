@@ -1,0 +1,32 @@
+# configs/loki/config.yml
+
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9095
+
+common:
+  path_prefix: /loki
+  replication_factor: 1
+  storage_config:
+    boltdb_shipper:
+      active_index_directory: /loki/index
+      cache_location: /loki/cache
+      resync_interval: 5s
+    filesystem:
+      directory: /loki/chunks
+  ring:
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: inmemory
+  
+schema_config:
+  configs: # <--- LEVEL INI
+    - from: 2020-01-01 # <--- LEVEL INI
+      store: boltdb-shipper
+      object_store: filesystem
+      schema: v11
+      index:
+        prefix: index_
+        period: 24h
