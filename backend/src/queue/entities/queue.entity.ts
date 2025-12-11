@@ -1,14 +1,14 @@
-// src/queue/entities/queue.entity.ts
-
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
 import { ServiceEntity } from '../../services/entities/service.entity';
 
+// === 1. INI BAGIAN PENTING YANG HILANG TADI ===
 export enum QueueStatus {
   WAITING = 'Waiting',
   CALLING = 'Calling',
   COMPLETED = 'Completed',
   SKIPPED = 'Skipped',
 }
+// ==============================================
 
 @Entity('queues')
 export class QueueEntity {
@@ -16,35 +16,35 @@ export class QueueEntity {
   id: number;
 
   @Column()
-  queueNumber: string; // Misal: A-001, B-015
+  queueNumber: string; // A-001
 
   @Column()
-  clientName: string;
+  clientName: string; // Nama Pasien
 
-  // --- BAGIAN INI SANGAT PENTING ---
-  @ManyToOne(() => ServiceEntity, (service) => service.queues, {
-    onDelete: 'CASCADE', // TAMBAHAN: Jika Poli dihapus, antrian ikut hilang (Biar tidak error)
-  })
-  @JoinColumn({ name: 'serviceId' })
-  service: ServiceEntity;
-
-  @Column()
-  serviceId: number; 
-  // ---------------------------------
-
+  // === 2. UPDATE KOLOM STATUS AGAR MENGGUNAKAN ENUM ===
   @Column({
     type: 'enum',
     enum: QueueStatus,
-    default: QueueStatus.WAITING,
+    default: QueueStatus.WAITING
   })
-  status: QueueStatus;
+  status: QueueStatus; 
+  // ====================================================
 
+  // Relasi ke Service (Poli)
+  @ManyToOne(() => ServiceEntity, (service) => service.queues, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'serviceId' })
+  service: ServiceEntity;
+
+  @Column({ nullable: true })
+  serviceId: number; 
+
+  // --- WAKTU ---
   @CreateDateColumn()
-  timeRegistered: Date;
+  timeRegistered: Date; 
 
   @Column({ nullable: true })
-  timeCalled: Date;
+  timeCalled: Date; 
 
   @Column({ nullable: true })
-  timeCompleted: Date;
+  timeCompleted: Date; 
 }

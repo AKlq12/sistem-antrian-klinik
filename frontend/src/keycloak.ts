@@ -1,9 +1,14 @@
+// src/keycloak.ts (Disesuaikan untuk menggunakan Environment Variables dan Named Export)
+
 import Keycloak from 'keycloak-js';
 
-const keycloak = new Keycloak({
-  url: 'http://192.168.56.101:8080', // URL Keycloak
-  realm: 'KlinikAntrian',             // Nama Realm kamu
-  clientId: 'klinik-queue-app',       // Client ID yang kamu buat
-});
+// Pastikan variabel environment diawali VITE_
+const keycloakConfig = {
+    // Menggunakan variabel lingkungan agar IP mudah diubah
+    url: import.meta.env.VITE_KEYCLOAK_URL, 
+    realm: import.meta.env.VITE_KEYCLOAK_REALM, 
+    clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID, 
+};
 
-export default keycloak;
+// Ekspor instance Keycloak menggunakan NAMED EXPORT (export const)
+export const keycloak = new Keycloak(keycloakConfig);

@@ -4,18 +4,22 @@ import { Controller, Get, Post, Body, Patch, Param, UseGuards, ParseIntPipe } fr
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
-import { AuthGuard } from '@nestjs/passport';
+
+// --- IMPORT SECURITY ---
 import { RolesGuard } from '../auth/roles/roles.guard';
 import { Roles } from '../auth/roles/roles.decorator';
+import { Public } from '../auth/public.decorator'; // Import dekorator Public
+import { JwtAuthGuard } from '../auth/jwt-auth.guard'; // Import Custom Guard (PENTING!)
 
 @Controller('services')
-// Amankan seluruh controller dengan JWT Guard dan Role Guard
-//@UseGuards(AuthGuard('jwt'), RolesGuard) 
+// PENTING: Kita gunakan 'JwtAuthGuard' (bukan AuthGuard bawaan) 
+// agar controller ini tahu cara membaca @Public()
+@UseGuards(JwtAuthGuard, RolesGuard) 
 export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
   // ===============================================
-  // CRUD Admin (Membutuhkan Role 'admin')
+  // CRUD Admin (Hanya Admin yang boleh Akses)
   // ===============================================
   
   @Post()
@@ -31,18 +35,18 @@ export class ServicesController {
   }
   
   // ===============================================
-  // READ (Dapat Diakses Publik/Staff)
+  // READ (Dapat Diakses Publik untuk Kiosk & TV)
   // ===============================================
 
+  @Public() // <--- LABEL INI YANG MEMBUAT KIOSK BISA AKSES TANPA TOKEN
   @Get()
-  // Di sini kita izinkan role 'user', 'manager', atau bahkan publik (jika kita skip guard)
-  @Roles('admin', 'user', 'manager') 
   findAll() {
-    return this.servicesService.findAll(true); // Hanya tampilkan yang aktif
+    // Menampilkan poli yang aktif (parameter true)
+    return this.servicesService.findAll(true); 
   }
 
+  @Public() // <--- Detail poli juga kita buka untuk publik
   @Get(':id')
-  @Roles('admin', 'user', 'manager')
   findOne(@Param('id', ParseIntPipe) id: number) {
       return this.servicesService.findOne(id);
   }

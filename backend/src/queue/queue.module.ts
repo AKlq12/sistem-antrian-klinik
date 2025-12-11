@@ -1,27 +1,27 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { QueueService } from './queue.service';
 import { QueueController } from './queue.controller';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { QueueEntity } from './entities/queue.entity';
-import { ServicesModule } from '../services/services.module';
 import { QueueGateway } from './queue.gateway'; 
+import { ServicesModule } from '../services/services.module'; // Import Module Poli
 
-// 1. IMPORT PROMETHEUS
+// Prometheus
 import { makeCounterProvider } from '@willsoto/nestjs-prometheus';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([QueueEntity]), 
-    ServicesModule 
+    ServicesModule // <--- Penting agar queue.service bisa panggil services.service
   ],
   controllers: [QueueController],
   providers: [
     QueueService, 
-    QueueGateway,
+    QueueGateway, // <--- Penting untuk Socket
     
-    // 2. DAFTARKAN METRIC PROMETHEUS DISINI
+    // Metric Prometheus
     makeCounterProvider({
-      name: 'total_pasien_hari_ini', // <--- Nama ini yang nanti dipanggil di Grafana
+      name: 'total_pasien_hari_ini', 
       help: 'Menghitung total pasien yang mendaftar hari ini',
     }),
   ],

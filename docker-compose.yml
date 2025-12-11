@@ -46,7 +46,6 @@ services:
       dockerfile: Dockerfile
     container_name: nestjs_backend
     ports:
-      # PERBAIKAN: Mapping Host 4001 -> Container 3000 (Sesuai src/main.ts)
       - "4001:3000" 
     environment:
       POSTGRES_HOST: db
@@ -54,17 +53,36 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-      KEYCLOAK_URL: http://keycloak:8080/realms/${KEYCLOAK_REALM}
+      
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM}
+      
+      # Gunakan Variable dari .env (Jangan Hardcode!)
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      
+      # [PERBAIKAN] Ubah ini agar membaca secret baru (s9...) dari file .env
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      
+      # Public Key (Boleh hardcode atau pakai variable, variable lebih rapi)
+      KEYCLOAK_PUBLIC_KEY: ${KEYCLOAK_PUBLIC_KEY}
+      
+      # Agar backend tau target client (klinik-queue-app)
+      KEYCLOAK_TARGET_CLIENT_ID: ${KEYCLOAK_TARGET_CLIENT_ID}
+
+      # Paksa aplikasi jalan di port 3000 (Internal Container)
+      PORT: 3000
+    
     depends_on:
       keycloak:
         condition: service_started
       db:
         condition: service_healthy
     restart: always
+    volumes:
+      - ./backend/logs:/usr/src/app/logs
     labels:
       prometheus.io/scrape: "true"
       prometheus.io/path: "/metrics"
-      # PERBAIKAN: Sesuaikan label ke port 3000
       prometheus.io/port: "3000"
 
   # 4. FRONTEND
@@ -79,6 +97,8 @@ services:
       - ./frontend:/app           
       - /app/node_modules         
     environment:
+      # Gunakan localhost di sini karena ini berjalan di browser user, bukan di dalam network docker
+      # Kecuali Nginx sudah jalan, nanti diganti ke port 80/443
       VITE_API_URL: http://192.168.56.101:4001
       VITE_WS_URL: http://192.168.56.101:4001
     depends_on:
@@ -90,8 +110,8 @@ services:
     container_name: prometheus
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
     ports:
-      # PERBAIKAN: Gunakan port 9090 (Jangan 4001 biar gak bentrok sama backend)
       - "9090:9090"
     depends_on:
       - backend
@@ -109,33 +129,36 @@ services:
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
     depends_on:
       - prometheus
+      - loki
     volumes:
       - grafana_data:/var/lib/grafana
 
-  # 7. LOKI
+  # 7. LOKI (Log Aggregation)
   loki:
-    image: grafana/loki:latest
+    image: grafana/loki:2.9.2
     container_name: loki_logging
-    volumes:
-      - loki_data:/loki
     ports:
       - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki_data:/loki
     restart: unless-stopped
 
-  # 8. PROMTAIL
+  # 8. PROMTAIL (Log Shipper)
   promtail:
-    image: grafana/promtail:latest
+    image: grafana/promtail:2.9.2
     container_name: promtail_shipper
-    command: -config.file=/etc/promtail/config.yml
     volumes:
-      - /var/log:/var/log
-      - ./backend/logs:/var/log/app
+      # Config Promtail
       - ./configs/promtail/config.yml:/etc/promtail/config.yml
+      # Mount log backend yang sama dengan service backend
+      - ./backend/logs:/var/log/app
+    command: -config.file=/etc/promtail/config.yml
     depends_on:
       - loki
     restart: unless-stopped
 
-  # 9. NGINX
+  # 9. NGINX (Reverse Proxy)
   nginx:
     image: nginx:alpine
     container_name: nginx_proxy
@@ -151,7 +174,7 @@ services:
       - grafana
     restart: always
 
-  # 10. POSTGRES EXPORTER
+  # 10. POSTGRES EXPORTER (Metrics DB)
   postgres_exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:latest
     container_name: postgres_exporter

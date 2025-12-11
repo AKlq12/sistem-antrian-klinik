@@ -1,5 +1,3 @@
-# configs/promtail/config.yml
-
 server:
   http_listen_port: 9080
   grpc_listen_port: 0
@@ -8,33 +6,13 @@ positions:
   filename: /tmp/positions.yaml
 
 clients:
-  # Alamat tujuan logging (Loki)
-  # Gunakan nama service di Docker Compose: http://loki:3100/loki/api/v1/push
   - url: http://loki:3100/loki/api/v1/push
 
 scrape_configs:
-- job_name: system
-  static_configs:
-  - targets:
-      - localhost
-    labels:
-      job: promtail
-      __path__: /var/log/app/*log # Path ini harus sesuai dengan volume di backend/logs
-      
-- job_name: docker
-  docker_sd_configs:
-    # Targetkan kontainer di network ini
-    - host: unix:///var/run/docker.sock 
-      refresh_interval: 5s
-    
-  # Ambil label untuk menandai log
-  relabel_configs:
-    - source_labels: ['__meta_docker_container_name']
-      regex: /(.+)
-      target_label: container
-    - source_labels: ['__meta_docker_container_name']
-      regex: /(.+)
-      target_label: job
-      replacement: $1
-    - source_labels: ['__meta_docker_container_id']
-      target_label: instance
+  - job_name: nestjs_logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: nestjs_backend
+          __path__: /var/log/app/*.log

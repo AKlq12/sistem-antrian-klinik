@@ -1,79 +1,45 @@
-# Sistem Antrian Klinik (Clinic Queue System)
+# 🏥 Sistem Antrian Klinik Terintegrasi (Clinic Queue System)
 
-Sistem manajemen antrian klinik modern yang terintegrasi dengan pemantauan *real-time* (Monitoring) dan manajemen identitas (Identity Management). Proyek ini dibangun menggunakan arsitektur *Microservices* yang dijalankan di atas Docker.
+Sistem manajemen antrian rumah sakit/klinik modern yang terintegrasi dengan **Keycloak** untuk otentikasi, **Socket.io** untuk pembaruan realtime, dan **NestJS** sebagai backend yang handal.
 
-## 🚀 Tech Stack
+![Status](https://img.shields.io/badge/Status-Completed-success)
+![Tech](https://img.shields.io/badge/Stack-NestJS_React_PostgreSQL_Docker-blue)
 
-* **Frontend:** React + Vite (TypeScript)
-* **Backend:** NestJS (TypeScript)
-* **Database:** PostgreSQL
-* **Authentication:** Keycloak (Identity Provider)
-* **Monitoring:** Prometheus & Grafana
-* **Logging:** Loki & Promtail
-* **Infrastructure:** Docker & Docker Compose
+## 🌟 Fitur Utama
+* **Kiosk Pendaftaran Mandiri**: Pasien bisa mengambil nomor antrian sendiri.
+* **TV Display Realtime**: Layar antrian yang update otomatis saat dokter memanggil.
+* **Dashboard Dokter**: Dokter bisa memanggil, memanggil ulang, dan menyelesaikan pasien.
+* **Dashboard Admin/Manager**: Manajemen poli, user, dan melihat audit logs.
+* **Role-Based Access Control (RBAC)**: Integrasi Keycloak membedakan akses Admin, Dokter, dan Manager.
+* **Audit Logging**: Mencatat setiap aktivitas user (Login, Register, Antrian).
 
-## 📋 Prasyarat
+## 🛠️ Tech Stack
+* **Backend**: NestJS (TypeScript), TypeORM.
+* **Frontend**: React + Vite (TypeScript), Tailwind CSS.
+* **Database**: PostgreSQL.
+* **Auth**: Keycloak (OIDC).
+* **Realtime**: Socket.io (WebSocket).
+* **Infrastructure**: Docker & Docker Compose.
 
-Pastikan di komputer Anda sudah terinstall:
-* [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Wajib)
-* Git
-
-## 🛠️ Cara Menjalankan (Installation)
+## 🚀 Cara Menjalankan (Quick Start)
 
 1.  **Clone Repository**
     ```bash
-    git clone [https://github.com/AKlq12/sistem-antrian-klinik.git](https://github.com/AKlq12/sistem-antrian-klinik.git)
-    cd sistem-antrian-klinik
+    git clone [https://github.com/username-anda/klinik-queue-system.git](https://github.com/username-anda/klinik-queue-system.git)
+    cd klinik-queue-system
     ```
 
-2.  **Setup Environment Variables**
-    Karena file `.env` bersifat rahasia dan tidak di-upload, Anda perlu membuatnya manual dari contoh yang ada.
-    
-    Buat file `.env` di folder root, lalu copy isi dari `.env.example`:
-    ```bash
-    cp .env.example .env
-    ```
-    *(Jika di Windows, cukup copy-paste manual isi `.env.example` ke file baru bernama `.env`)*.
+2.  **Konfigurasi Environment**
+    Copy file `.env.example` menjadi `.env` dan sesuaikan secret Keycloak Anda.
 
 3.  **Jalankan dengan Docker**
-    Pastikan Docker Desktop sudah menyala, lalu jalankan perintah:
     ```bash
-    docker-compose up -d --build
+    docker compose up -d --build
     ```
-    Tunggu hingga semua container berstatus **Healthy/Up**.
 
-## 🌐 Akses Aplikasi
+4.  **Akses Aplikasi**
+    * Frontend: `http://localhost:5174`
+    * Backend API: `http://localhost:3000`
+    * Keycloak: `http://localhost:8080`
 
-Setelah berhasil dijalankan, Anda dapat mengakses layanan melalui browser:
-
-| Layanan | URL | Keterangan |
-| :--- | :--- | :--- |
-| **Frontend (User)** | `http://localhost:5173` | Aplikasi Antrian Pasien |
-| **Backend API** | `http://localhost:4001` | REST API NestJS |
-| **Grafana** | `http://localhost:3001` | Dashboard Monitoring |
-| **Prometheus** | `http://localhost:9090` | Metrics Scraper |
-| **Keycloak** | `http://localhost:8080` | Login Admin & Identity Mgmt |
-
-## 🔐 Default Credentials
-
-Berikut adalah akun default untuk masuk ke sistem monitoring dan admin (sesuai `.env` standar):
-
-**Grafana:**
-* **User:** `admin`
-* **Pass:** `admin` (Akan diminta ganti saat login pertama)
-
-**Keycloak Admin Console:**
-* **User:** `admin`
-* **Pass:** `admin` (Atau sesuaikan dengan isi .env Anda)
-
-## 📊 Fitur Monitoring
-
-Sistem ini memantau performa aplikasi secara *real-time*:
-1.  **Total Pasien Hari Ini:** Metric custom dari NestJS.
-2.  **Server Health:** CPU Usage, Memory Usage (Node.js metrics).
-3.  **Grafana Dashboard:** Visualisasi data antrian.
-
-## 📝 Catatan Penting
-
-* Jika terjadi error *Connection Refused* pada monitoring, pastikan port mapping di `docker-compose.yml` sesuai dengan konfigurasi host Anda.
-* Untuk mematikan aplikasi: `docker-compose down`.
+Lihat [PANDUAN.md](./PANDUAN.md) untuk konfigurasi detail Keycloak.

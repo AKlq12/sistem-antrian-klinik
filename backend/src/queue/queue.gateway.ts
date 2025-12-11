@@ -3,17 +3,12 @@ import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({
   cors: {
-    // JANGAN PAKAI '*'
-    // Ganti dengan alamat Frontend kamu secara spesifik
-    origin: '*', 
-    
+    origin: '*', // Izinkan semua origin untuk development
     methods: ['GET', 'POST'],
-    //credentials: true,
   },
   transports: ['polling','websocket'],
 })
 export class QueueGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
-  // ... (sisa kodingan ke bawah sama persis, tidak perlu diubah) ...
   @WebSocketServer()
   server: Server;
 
@@ -29,7 +24,10 @@ export class QueueGateway implements OnGatewayInit, OnGatewayConnection, OnGatew
     console.log(`Client Disconnected: ${client.id}`);
   }
 
+  // Fungsi helper (Opsional, karena Service sudah pakai server.emit langsung)
   sendQueueUpdate(data: any) {
-    this.server.emit('queue_updated', data); 
+    // PENTING: GANTI 'queue_updated' JADI 'queueUpdate'
+    // Agar TvDisplay.tsx (socket.on('queueUpdate')) bisa menangkapnya
+    this.server.emit('queueUpdate', data); 
   }
 }

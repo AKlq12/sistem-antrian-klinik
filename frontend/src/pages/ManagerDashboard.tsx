@@ -1,13 +1,22 @@
-import { useState, useEffect } from 'react';
-import keycloak from '../keycloak';
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
-import { socket } from '../socket'; // Import Socket
+// src/pages/ManagerDashboard.tsx
 
-const API_URL = 'http://192.168.56.101:4001';
+import { useState, useEffect } from 'react';
+import axios from 'axios';
+import { socket } from '../socket'; // Import Socket
+import { useKeycloak } from '../AuthContext'; // Ganti import keycloak langsung dengan Context
+
+// Menggunakan Env Variable agar dinamis
+const API_URL = import.meta.env.VITE_API_URL; 
+
+// Interface untuk data antrian (supaya autocomplete jalan)
+interface QueueItem {
+  id: number;
+  status: string;
+}
 
 export default function ManagerDashboard() {
-  const navigate = useNavigate();
+  // Ambil fungsi logout, token, dan status auth dari Context
+  const { logout, token, authenticated } = useKeycloak(); 
   
   // State Data Realtime
   const [totalPasien, setTotalPasien] = useState(0);
@@ -15,18 +24,23 @@ export default function ManagerDashboard() {
 
   // Fungsi Hitung Data
   const fetchStats = async () => {
+    // Cegah fetch jika tidak ada token
+    if (!token) return;
+
     try {
-      const res = await axios.get(`${API_URL}/queues`);
+      const res = await axios.get(`${API_URL}/queues`, {
+        headers: {
+            'Authorization': `Bearer ${token}` // WAJIB: Kirim Token untuk akses Backend
+        }
+      });
       
       // === PERBAIKAN: Pastikan data dianggap Array ===
-      // Jika res.data kosong/error, kita pakai [] (array kosong) biar tidak merah
       const dataList = Array.isArray(res.data) ? res.data : []; 
       
       setTotalPasien(dataList.length);
       
-      // Sekarang kita filter dari 'dataList' yang sudah pasti array
-      // Saya ganti 'q' jadi 'item' supaya editor tidak bingung
-      const waiting = dataList.filter((item) => item.status === 'Waiting');
+      // Filter status 'Waiting'
+      const waiting = dataList.filter((item: QueueItem) => item.status === 'Waiting');
       
       setWaitingCount(waiting.length);
     } catch (error) {
@@ -35,15 +49,29 @@ export default function ManagerDashboard() {
   };
 
   useEffect(() => {
-    fetchStats();
+    if (authenticated) {
+        fetchStats();
 
-    // === INI KUNCI REALTIME NYA ===
-    socket.on('queue_updated', () => {
-      fetchStats(); 
-    });
+        // Hubungkan socket manual (karena kita set autoConnect: false)
+        socket.connect();
 
-    return () => { socket.off('queue_updated'); };
-  }, []);
+        // === KUNCI REALTIME ===
+        // PERBAIKAN: Nama event harus 'queueUpdate' sesuai backend NestJS Gateway
+        socket.on('queueUpdate', () => { 
+            console.log("Manager menerima update data...");
+            fetchStats(); 
+        });
+    }
+
+    return () => { 
+        socket.off('queueUpdate');
+        socket.disconnect();
+    };
+  }, [authenticated, token]); // Jalankan ulang jika token/auth berubah
+
+  if (!authenticated) {
+      return <div className="p-10 text-center">Memuat sesi manager...</div>;
+  }
 
   return (
     <div className="p-8 bg-gray-50 min-h-screen font-sans">
@@ -56,7 +84,7 @@ export default function ManagerDashboard() {
         
         {/* TOMBOL LOGOUT */}
         <button 
-           onClick={() => keycloak.logout({ redirectUri: 'http://192.168.56.101:5173/' })} 
+           onClick={() => logout()} // Gunakan fungsi logout dari Context
            className="px-6 py-2 bg-red-50 text-red-600 rounded-lg font-bold hover:bg-red-100 transition-colors border border-red-200"
         >
            Logout
@@ -91,6 +119,7 @@ export default function ManagerDashboard() {
         <div className="bg-white p-6 rounded-xl shadow border-l-4 border-green-500 transform transition duration-300 hover:scale-105 hover:shadow-xl">
           <h3 className="text-gray-400 font-bold uppercase text-xs tracking-wider mb-3">Akses Monitoring</h3>
           <div className="space-y-2">
+             {/* Gunakan Env Var atau IP statis jika di server lain */}
              <a href="http://192.168.56.101:3001" target="_blank" rel="noreferrer" className="flex items-center text-blue-600 hover:text-blue-800 font-bold transition">
                 <span className="mr-2">📈</span> Buka Grafana
              </a>
@@ -109,8 +138,8 @@ export default function ManagerDashboard() {
         </div>
         
         <div className="w-full bg-gray-50 rounded-lg overflow-hidden border border-gray-200">
-            {/* CATATAN PENTING: 
-                Jika grafik masih "Refused to connect", Coba ganti port 3000 dibawah menjadi 3001 
+            {/* Pastikan URL Grafana ini benar dan 'Allow Embedding' diaktifkan di konfigurasi Grafana 
+                agar bisa tampil di iframe.
             */}
             <iframe 
                 src="http://192.168.56.101:3001/d-solo/adkcdbn/chart?orgId=1&from=now-1h&to=now&timezone=browser&panelId=panel-1&__feature.dashboardSceneSolo=true" 

@@ -1,12 +1,15 @@
+// src/queue/queue.service.ts
+
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between } from 'typeorm';
-import { QueueEntity, QueueStatus } from './entities/queue.entity';
+// 1. IMPORT QUEUESTATUS DARI ENTITY
+import { QueueEntity, QueueStatus } from './entities/queue.entity'; 
 import { CreateQueueDto } from './dto/create-queue.dto';
 import { ServicesService } from '../services/services.service';
 import { QueueGateway } from './queue.gateway';
 
-// 1. IMPORT PROMETHEUS CLIENT
+// Import Prometheus
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
 import { Counter } from 'prom-client';
 
@@ -16,13 +19,9 @@ export class QueueService {
     @InjectRepository(QueueEntity)
     private queueRepository: Repository<QueueEntity>,
     
-    // Service untuk cek Poli
     private servicesService: ServicesService,
-
-    // Inject Gateway agar bisa kirim sinyal ke WebSocket
     private queueGateway: QueueGateway, 
 
-    // 2. INJECT METRIC PROMETHEUS DISINI
     @InjectMetric('total_pasien_hari_ini') public counterPasien: Counter<string>
   ) {}
 
@@ -30,13 +29,12 @@ export class QueueService {
   async create(createQueueDto: CreateQueueDto) {
     const { serviceId, clientName } = createQueueDto;
 
-    // 1. Cek apakah Poli (Service) ada?
     const service = await this.servicesService.findOne(serviceId);
     if (!service) {
       throw new NotFoundException(`Service dengan ID ${serviceId} tidak ditemukan`);
     }
 
-    // 2. Hitung jumlah antrian HARI INI
+    // Hitung antrian hari ini
     const today = new Date();
     today.setHours(0, 0, 0, 0); 
     const tomorrow = new Date(today);
@@ -49,42 +47,40 @@ export class QueueService {
       },
     });
 
-    // 3. Generate Nomor Antrian (Format: P-001)
+    // Generate Nomor (P-001)
     const prefix = service.name.charAt(0).toUpperCase(); 
     const nextNumber = count + 1;
     const formattedNumber = `${prefix}-${String(nextNumber).padStart(3, '0')}`;
 
-    // 4. Simpan ke Database
+    // --- PERBAIKAN DI SINI ---
     const newQueue = this.queueRepository.create({
       queueNumber: formattedNumber,
       clientName: clientName,
-      service: service, // Simpan relasi full object
+      service: service,
       serviceId: serviceId,
+      // GANTI STRING 'Waiting' MENJADI ENUM
+      status: QueueStatus.WAITING, 
       timeRegistered: new Date(),
     });
 
     const savedQueue = await this.queueRepository.save(newQueue);
 
-    // 5. UPDATE PROMETHEUS (GRAFANA)
-    this.counterPasien.inc(); // <--- TAMBAH 1 KE COUNTER
-
-    // 6. Kirim sinyal ada pendaftar baru (biar admin list auto-refresh)
-    this.queueGateway.sendQueueUpdate(savedQueue);
+    this.counterPasien.inc(); 
+    this.queueGateway.server.emit('queueUpdate', savedQueue);
 
     return savedQueue;
   }
 
-  // --- AMBIL SEMUA ANTRIAN ---
+  // --- AMBIL SEMUA ---
   async findAll() {
     return await this.queueRepository.find({
       relations: ['service'], 
-      order: { timeRegistered: 'DESC' }
+      order: { timeRegistered: 'ASC' }
     });
   }
 
-  // === UPDATE STATUS & TRIGGER WEBSOCKET ===
-  async updateStatus(id: number, status: QueueStatus) {
-    // Kita load relasi 'service' agar nanti di layar TV muncul nama polinya
+  // --- UPDATE STATUS ---
+  async update(id: number, status: string) { 
     const queue = await this.queueRepository.findOne({ 
       where: { id },
       relations: ['service'] 
@@ -94,23 +90,32 @@ export class QueueService {
       throw new NotFoundException(`Antrian dengan ID ${id} tidak ditemukan`);
     }
 
-    // Update Status
-    queue.status = status;
+    // Validasi apakah status yang dikirim valid
+    if (!Object.values(QueueStatus).includes(status as QueueStatus)) {
+       throw new NotFoundException(`Status ${status} tidak valid.`);
+    }
+
+    // Update Status (Cast string ke Enum)
+    queue.status = status as QueueStatus;
 
     // Logic waktu otomatis
-    if (status === QueueStatus.CALLING) {
+    if (queue.status === QueueStatus.CALLING) {
       queue.timeCalled = new Date(); 
-    } else if (status === QueueStatus.COMPLETED) {
+    } else if (queue.status === QueueStatus.COMPLETED) {
       queue.timeCompleted = new Date(); 
     }
 
-    // Simpan ke DB
     const savedQueue = await this.queueRepository.save(queue);
 
-    // 3. PEMICU WEBSOCKET (TERIAK KE FRONTEND)
-    // Kirim data antrian yang baru saja diupdate ke semua client yang connect
-    this.queueGateway.sendQueueUpdate(savedQueue);
+    // WebSocket Trigger
+    this.queueGateway.server.emit('queueUpdate', savedQueue);
 
     return savedQueue;
+  }
+
+  async removeAll() {
+    const result = await this.queueRepository.clear();
+    this.queueGateway.server.emit('queueReset', true);
+    return result;
   }
 }
